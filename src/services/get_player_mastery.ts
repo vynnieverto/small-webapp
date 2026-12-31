@@ -116,7 +116,7 @@ export async function getPlayerMastery(params: {gameName: string, tagLine: strin
         }
     }
     
-    const formattedMastery = masteryData.map((mastery: RiotMastery) => ({
+    const formattedMastery = masteryData.map((mastery) => ({
         puuid: mastery.puuid,
         championId: mastery.championId,
         championLevel: mastery.championLevel,
@@ -133,20 +133,10 @@ export async function getPlayerMastery(params: {gameName: string, tagLine: strin
         await prisma.mastery.createMany({
             data: formattedMastery
         });
-
-        const mastery = await prisma.mastery.findMany({
-            where: {
-                puuid: player.puuid
-            },
-            orderBy: {
-                championPoints: "desc",
-            },
-            take: 5
-        })
-
+        
         return {
             status: 200,
-            body: {mastery}
+            body: formattedMastery.slice(0, 5)
         }
     } catch {
         return {
