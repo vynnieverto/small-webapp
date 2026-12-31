@@ -7,7 +7,7 @@ import { compare } from 'bcrypt';
 export const prisma = new PrismaClient();
 
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     if (url.pathname.startsWith('/api/dev')) {
         const auth = request.headers.get('authorization');
