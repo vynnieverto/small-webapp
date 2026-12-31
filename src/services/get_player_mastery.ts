@@ -1,6 +1,9 @@
 import prisma from "@/lib/prisma";
 import { isValidPlayerInfo } from "@/lib/utils";
 
+// This function should never update existing mastery, only grab it 
+// or create new. 
+
 export async function getPlayerMastery(params: {gameName: string, tagLine: string, region: string }){
     const {gameName, tagLine, region} = params
 
@@ -14,6 +17,9 @@ export async function getPlayerMastery(params: {gameName: string, tagLine: strin
     const inputTagLine = tagLine.trim()
     const inputPlatform = region.trim().toLowerCase()
 
+    const apiKey = process.env.RIOT_API_KEY;
+
+
     const checkValidInput = isValidPlayerInfo(inputGameName, inputTagLine, inputPlatform)
     if (checkValidInput.ok === false){
         return {
@@ -21,9 +27,9 @@ export async function getPlayerMastery(params: {gameName: string, tagLine: strin
             body: checkValidInput.body
         }
     }
-
+    let player;
     try{
-        const player = await prisma.player.findUnique({
+        player = await prisma.player.findUnique({
             where: {
                 gameName_tagLine_Region: { 
                     gameName: inputGameName,
@@ -40,7 +46,6 @@ export async function getPlayerMastery(params: {gameName: string, tagLine: strin
         }
 
         const mastery = await prisma.mastery.findMany({
-
             where: {
                 playerId: player.puuid
             },
@@ -49,17 +54,60 @@ export async function getPlayerMastery(params: {gameName: string, tagLine: strin
             },
             take: 5
         })
-
-        return {
-            status: 200,
-            body: {mastery}
+        if (mastery.length > 0){
+            return {
+                status: 200,
+                body: {mastery}
+            }
         }
-    }
-    catch {
+    } catch {
         return {
             status: 500,
-            body: {error: 'an error occurred'}
+            body: {error: 'a db error occurred'}
         }
     }
+
+    if (!apiKey) {
+        console.error('API key is missing');
+        return {
+            status: 500,
+            body: { error: 'API key is missing' },
+        };
+    }
+    let masteryData;
+    try{
+        const url = `https://${inputPlatform}.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/${player.puuid}`
+        const requestOptions = {
+            method: 'GET',
+            headers: {
+                'X-Riot-Token': apiKey,
+                'Content-Type': 'application/json',
+            },
+        }
+
+        const riotResponse = await fetch(url, requestOptions);
+        if (!riotResponse.ok){
+            return {
+                status: riotResponse.status,
+                body: { error: 'failed to fetch data from external api'},
+            };
+        }
+
+        masteryData = await riotResponse.json();
+    } catch{
+        return {
+            status: 500,
+            body: {error: 'riot error'},
+        }
+    }
+    
+    const blah = await prisma.mastery.createMany({
+        data: masteryData
+    });
+    
+
+
+        
+
 
 }
