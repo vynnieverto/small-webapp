@@ -3,6 +3,21 @@ import { isValidPlayerInfo } from "@/lib/utils";
 
 // This function should never update existing mastery, only grab it 
 // or create new. 
+interface RiotMastery {
+    puuid: string;
+    championId: number;
+    championLevel: number;
+    championPoints: number;
+    lastPlayTime: number;
+    championPointsSinceLastLevel: number;
+    championPointsUntilNextLevel: number;
+    markRequiredForNextLevel: number;
+    tokensEarned: number;
+    championSeasonMilestone: number;
+}
+
+
+
 
 export async function getPlayerMastery(params: {gameName: string, tagLine: string, region: string }){
     const {gameName, tagLine, region} = params
@@ -47,7 +62,7 @@ export async function getPlayerMastery(params: {gameName: string, tagLine: strin
 
         const mastery = await prisma.mastery.findMany({
             where: {
-                playerId: player.puuid
+                puuid: player.puuid
             },
             orderBy: {
                 championPoints: "desc",
@@ -74,7 +89,7 @@ export async function getPlayerMastery(params: {gameName: string, tagLine: strin
             body: { error: 'API key is missing' },
         };
     }
-    let masteryData;
+    let masteryData: RiotMastery[];
     try{
         const url = `https://${inputPlatform}.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/${player.puuid}`
         const requestOptions = {
@@ -101,13 +116,43 @@ export async function getPlayerMastery(params: {gameName: string, tagLine: strin
         }
     }
     
-    const blah = await prisma.mastery.createMany({
-        data: masteryData
-    });
-    
+    const formattedMastery = masteryData.map((mastery: RiotMastery) => ({
+        puuid: mastery.puuid,
+        championId: mastery.championId,
+        championLevel: mastery.championLevel,
+        championPoints: mastery.championPoints,
+        lastPlayTime: new Date(mastery.lastPlayTime),
+        pointsSinceLastLevel: mastery.championPointsSinceLastLevel,
+        pointsUntilNextLevel: mastery.championPointsUntilNextLevel,
+        marksRequired: mastery.markRequiredForNextLevel,
+        marksEarned: mastery.tokensEarned,
+        seasonMilestone: mastery.championSeasonMilestone,
+    }));
 
+    try {
+        await prisma.mastery.createMany({
+            data: formattedMastery
+        });
 
-        
+        const mastery = await prisma.mastery.findMany({
+            where: {
+                puuid: player.puuid
+            },
+            orderBy: {
+                championPoints: "desc",
+            },
+            take: 5
+        })
 
+        return {
+            status: 200,
+            body: {mastery}
+        }
+    } catch {
+        return {
+            status: 500,
+            body: {error: 'db error'},
+        }
+    }
 
 }

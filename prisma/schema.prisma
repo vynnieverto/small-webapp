@@ -122,7 +122,7 @@ model Objective {
 }
 
 model Mastery {
-  playerId              String 
+  puuid                 String 
   championId            Int
   championLevel         Int
   championPoints        Int
@@ -133,6 +133,6 @@ model Mastery {
   marksEarned           Int
   seasonMilestone       Int
 
-  @@id([championId, playerId])
-  Player Player @relation(fields: [playerId], references: [puuid])
+  @@id([championId, puuid])
+  Player Player @relation(fields: [puuid], references: [puuid])
 }
